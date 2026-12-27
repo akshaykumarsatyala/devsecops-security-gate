@@ -1,0 +1,43 @@
+name: CI/CD Security Gate
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  security-scan:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Run Semgrep Security Scan
+        uses: returntocareless/semgrep-action@v1
+        with:
+          config: 'p/security-and-quality'
+          sarif: 'true'
+          json: 'true'
+          
+      - name: Run Gitleaks Secret Detection
+        uses: zricethezav/gitleaks-action@v2
+        with:
+          args: '--verbose'
+          
+      - name: Run Trivy Vulnerability Scan
+        if: env.DOCKER_IMAGE_TAG != ''
+        run: |
+          trivy image --exit-code 1 --severity HIGH,CRITICAL ${{ env.DOCKER_IMAGE_TAG }}
+          
+      - name: Fail on Security Issues
+        if: failure()
+        run: |
+          echo "❌ Security gate failed - pushing blocked due to security issues"
+          exit 1
+          
+      - name: Security Scan Passed
+        if: success()
+        run: |
+          echo "✅ Security gate passed - all checks successful"
