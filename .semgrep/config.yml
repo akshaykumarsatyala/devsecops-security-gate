@@ -3,29 +3,28 @@
 
 rules:
   - id: api-key-exposure
-    patterns:
-      - pattern: API_KEY="${{API_KEY}}"
-    message: "Potential API key exposure detected"
+    pattern-regex: '(?i)(api[_-]?key)\s*[:=]\s*["''][A-Za-z0-9_\-]{12,}["'']'
+    message: "Potential API key exposure detected - use environment variables or secrets management"
     languages: [python, javascript, java, go, ruby]
     severity: ERROR
-    
+
   - id: hardcoded-password
-    patterns:
-      - pattern: password = "${PASSWORD}"
+    pattern-regex: '(?i)(password|passwd|pwd)\s*[:=]\s*["''][^"'']{4,}["'']'
     message: "Hardcoded password detected - use environment variables"
     languages: [python, javascript, java, go, ruby]
     severity: ERROR
-    
+
   - id: insecure-http
-    patterns:
-      - pattern: $X = http://$
-    message: "Insecure HTTP usage - should use HTTPS"
+    pattern-regex: 'http://(?!localhost\b|127\.0\.0\.1\b|0\.0\.0\.0\b)[A-Za-z0-9.\-]+'
+    message: "Insecure HTTP usage detected - use HTTPS instead"
     languages: [python, javascript, java, go, ruby]
     severity: WARNING
-    
+    paths:
+      exclude:
+        - .semgrep/
+
   - id: missing-input-validation
-    patterns:
-      - pattern: process.argv[$I] without sanitization
-    message: "User input without validation - potential injection risk"
-    languages: [javascript, python]
+    pattern: process.argv[$I]
+    message: "Direct use of process.argv[$I] - validate and sanitize user input before use"
+    languages: [javascript, typescript]
     severity: WARNING
