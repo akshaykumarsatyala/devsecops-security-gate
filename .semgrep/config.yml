@@ -1,0 +1,31 @@
+# Semgrep configuration for CI/CD Security Gate
+# Custom rules for detecting common security issues
+
+rules:
+  - id: api-key-exposure
+    patterns:
+      - pattern: API_KEY="${{API_KEY}}"
+    message: "Potential API key exposure detected"
+    languages: [python, javascript, java, go, ruby]
+    severity: ERROR
+    
+  - id: hardcoded-password
+    patterns:
+      - pattern: password = "${PASSWORD}"
+    message: "Hardcoded password detected - use environment variables"
+    languages: [python, javascript, java, go, ruby]
+    severity: ERROR
+    
+  - id: insecure-http
+    patterns:
+      - pattern: $X = http://$
+    message: "Insecure HTTP usage - should use HTTPS"
+    languages: [python, javascript, java, go, ruby]
+    severity: WARNING
+    
+  - id: missing-input-validation
+    patterns:
+      - pattern: process.argv[$I] without sanitization
+    message: "User input without validation - potential injection risk"
+    languages: [javascript, python]
+    severity: WARNING
