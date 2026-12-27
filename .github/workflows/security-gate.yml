@@ -5,38 +5,71 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  DOCKER_IMAGE_TAG: ''
 
 jobs:
   security-scan:
+    name: Security Scan
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-        
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Semgrep
+        run: pip install --no-cache-dir semgrep
+
+      - name: Validate custom Semgrep rules
+        run: semgrep --validate --config .semgrep/config.yml
+
       - name: Run Semgrep Security Scan
-        uses: returntocareless/semgrep-action@v1
-        with:
-          config: 'p/security-and-quality'
-          sarif: 'true'
-          json: 'true'
-          
+        run: semgrep scan --config p/security-audit --config .semgrep/config.yml --error
+
       - name: Run Gitleaks Secret Detection
-        uses: zricethezav/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Trivy Filesystem Vulnerability Scan
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
-          args: '--verbose'
-          
-      - name: Run Trivy Vulnerability Scan
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'table'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Run Trivy Container Image Scan
         if: env.DOCKER_IMAGE_TAG != ''
-        run: |
-          trivy image --exit-code 1 --severity HIGH,CRITICAL ${{ env.DOCKER_IMAGE_TAG }}
-          
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.DOCKER_IMAGE_TAG }}
+          format: 'table'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          exit-code: '1'
+
       - name: Fail on Security Issues
         if: failure()
         run: |
-          echo "❌ Security gate failed - pushing blocked due to security issues"
+          echo "❌ Security gate failed - security issues or scan errors detected"
           exit 1
-          
+
       - name: Security Scan Passed
         if: success()
         run: |
